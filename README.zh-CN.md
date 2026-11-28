@@ -10,6 +10,7 @@
 - 系统显示名被改为 HarmonyOS，但实际仍是 Android 9。
 - 固件指纹为 MECOOL KM9PRO（S905X2 g12a 移植镜像），不是原生 S905L3A 包；这也是下文 VP9 解码节点残留的来源。
 - Google 服务三件套已随镜像装好：Play 商店 35.2.19-23（TV 版入口）、GMS 20.50.16、GSF，均已启用；账号登录未实测。
+- 官方 ATV 版 YouTube `com.google.android.youtube.tv` 7.12.300 已侧载安装（Google 官方签名，armeabi-v7a）；账号登录未做。
 
 ## 界面预览
 
