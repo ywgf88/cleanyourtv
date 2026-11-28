@@ -10,6 +10,16 @@
 - 系统显示名被改为 HarmonyOS，但实际仍是 Android 9。
 - 固件指纹为 MECOOL KM9PRO（S905X2 g12a 移植镜像），不是原生 S905L3A 包；这也是下文 VP9 解码节点残留的来源。
 
+## 界面预览
+
+桌面首页（时钟、日期、有线网络与设置入口、底部快捷栏）：
+
+![B863 桌面首页](docs/devices/zte-b863av31-m2/home.png)
+
+应用网格（向下键进入更多应用）：
+
+![B863 应用网格](docs/devices/zte-b863av31-m2/grid.png)
+
 ## CPU
 
 - 核心：4× ARM Cortex-A53（ARMv7 32 位，rev 4）。
