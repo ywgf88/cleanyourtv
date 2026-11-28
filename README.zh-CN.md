@@ -10,7 +10,7 @@
 - 系统显示名被改为 HarmonyOS，但实际仍是 Android 9。
 - 固件指纹为 MECOOL KM9PRO（S905X2 g12a 移植镜像），不是原生 S905L3A 包；这也是下文 VP9 解码节点残留的来源。
 - Google 服务三件套已随镜像装好：Play 商店 35.2.19-23（TV 版入口）、GMS 20.50.16、GSF，均已启用；账号登录情况不在本文件记录。
-- 官方 ATV 版 YouTube `com.google.android.youtube.tv` 7.12.300 已侧载安装（Google 官方签名，armeabi-v7a）；界面、搜索和缩略图可渲染，但播放视频或首页预览会选中失效的 VP9 空壳解码器，崩溃后 Surface 重置、整屏黑屏；官方端无解码器/编码优先级开关，本机看视频仍用 SmartTube。系统层摘除 amlogic VP9 节点的方案已评估，未实施。
+- 官方 ATV 版 YouTube `com.google.android.youtube.tv` 7.12.300 已侧载安装（Google 官方签名，armeabi-v7a）。最初播放视频或首页预览会选中失效的 VP9 空壳解码器，崩溃后 Surface 重置、整屏黑屏；官方端无解码器/编码优先级开关。已在 `/vendor/etc/media_codecs.xml` 注释掉两个 `OMX.amlogic.vp9.decoder.awesome` 节点（含 `media_codecs_performance.xml` 对应条目），改动前已备份原始 xml；重启后系统不再上报 VP9 硬解，客户端回退 H.264 MP4（`avc1.64001F` 1280×720@30），AVC 硬解进入 Executing 并正常 Presenting，无 `0x80001009`、不再黑屏。VP9/AV1 轨道仍不可用；还原备份 xml 即可撤销本次改动。
 
 ## 界面预览
 
@@ -43,7 +43,7 @@
 
 ### 不可硬解 / 限制
 
-- VP9：`OMX.amlogic.vp9.decoder.awesome` 是 KM9PRO（S905X2）移植镜像残留的空壳。实例进入 Executing 后，首个输入即返回 EINVAL（errno 22）；内核不会创建 VP9 vdec 实例，也不加载 VP9 固件，最终播放报 `CodecNameUnknown`。
+- VP9：`OMX.amlogic.vp9.decoder.awesome` 是 KM9PRO（S905X2）移植镜像残留的空壳。实例进入 Executing 后，首个输入即返回 EINVAL（errno 22）；内核不会创建 VP9 vdec 实例，也不加载 VP9 固件，最终播放报 `CodecNameUnknown`。该空壳节点已在解码配置中注释摘除，迫使播放器回退 AVC 硬解（见下方实测播放）。
 - AV1：本机硅片无 AV1 解码。
 - 软解 Google VP9 上限 1280×1280，超出无法播放。
 
@@ -51,7 +51,7 @@
 
 - YouTube 客户端（SmartTube）锁定 720p30 AVC。
 - `avc1.4D401F` 1280×720 30fps、约 2.5 Mbps 硬解稳定。
-- 原生 YouTube TV 在首页预览和正片播放时走同一 VP9 空壳：Starboard 打开 VP9 WebM 流后解码器不可恢复报错（`0x80001009`），Surface 重置、整屏黑屏；与 SmartTube 不同，官方端没有强制传统解码器或 AVC 优先选项。
+- 原生 YouTube TV 摘除 VP9 空壳节点后：协商 `video/mp4; codecs="avc1.64001F"`，`CreateVideoMediaCodec: video_codec=avc, 1280x720`，`OMX.amlogic.avc.decoder.awesome` 进入 Executing 并 Presenting，日志无 `0x80001009`、无 Surface 重置；与 SmartTube 不同，官方端没有强制传统解码器或 AVC 优先选项，回退靠系统层摘除死节点实现。
 - 1080p / 4K 的 VP9、AV1 轨道本机无法播放；H.264、HEVC 文件走硬件解码器。
 
 ## 刷机过程
