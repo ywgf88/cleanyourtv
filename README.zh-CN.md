@@ -46,6 +46,7 @@
 - VP9：`OMX.amlogic.vp9.decoder.awesome` 是 KM9PRO（S905X2）移植镜像残留的空壳。实例进入 Executing 后，首个输入即返回 EINVAL（errno 22）；内核不会创建 VP9 vdec 实例，也不加载 VP9 固件，最终播放报 `CodecNameUnknown`。该空壳节点已在解码配置中注释摘除，迫使播放器回退 AVC 硬解（见下方实测播放）。
 - AV1：本机硅片无 AV1 解码。
 - Widevine 加密轨（secure 解码器）：不可用。此移植镜像未枚举到 TEE/安全内存设备节点，`OMX.amlogic.avc.decoder.awesome.secure`、`OMX.amlogic.hevc.decoder.awesome.secure` 虽在解码配置中注册，但分配保护缓冲即返回 `InsufficientResources (0x80001000)`，`MediaCodec.start()` 失败并重置 Surface。官方 ATV YouTube 遇到带 cenc 加密轨的片子（电影、剧集、部分 MV）会为加密段选择 secure 解码器，反复启动失败，表现为黑屏转圈；Widevine CDM 为 L3 软件版，联网完成 provisioning 后密钥可用，卡点在 secure 解码器这一步，不在 CDM provisioning。
+- AC3/E-AC3 5.1 音频（Jellyfin TV 直连）：本机压缩音频只有 Amlogic OMX 的 ac3/eac3/dtshd 节点，Google 软解覆盖 AAC/MP3/Opus/Vorbis/FLAC/ALAC/APE/G.711/ADPCM/raw，没有软解 AC3 兜底。一部 H.264 480p、单音轨 AC3 5.1(side) 48kHz 448kbps 的 MKV 直连播放时有画面无声；音量、静音、音频焦点、HDMI PCM 路由均正常，其他 AAC/Opus 片源有声，排除整机音频通路故障。该 Amlogic AC3 节点虽进入 Executing，但移植镜像上无法下混成立体声 PCM：Dolby DS 音效链拒绝 3 声道配置（`SET_CONFIG Invalid argument`），节点没有输出解码帧；AC3 直通在立体声电视上也没有可解码的接收端。
 - 软解 Google VP9 上限 1280×1280，超出无法播放。
 
 ### 实测播放
@@ -55,6 +56,7 @@
 - 原生 YouTube TV 摘除 VP9 空壳节点后：协商 `video/mp4; codecs="avc1.64001F"`，`CreateVideoMediaCodec: video_codec=avc, 1280x720`，`OMX.amlogic.avc.decoder.awesome` 进入 Executing 并 Presenting，日志无 `0x80001009`、无 Surface 重置；与 SmartTube 不同，官方端没有强制传统解码器或 AVC 优先选项，回退靠系统层摘除死节点实现。
 - 2026-11-29 复测：VP9 摘除改动仍在；普通开放片源协商 `avc1.4D401F` 1280×720 非安全 AVC 硬解，Prerolling → Presenting，画面连续、无 `0x80001009`、无 Surface 重置。
 - 加密内容：官方 YouTube 播放不了上述 cenc 加密轨；改用 SmartTube 播放（自身提取流，不经过官方 DRM/MSE 安全解码器路径），未为此改动系统。
+- AC3 无声的实测修复（未改系统/vendor）：Jellyfin TV 设置 → 播放 → 高级播放偏好 → 音频 → 打开「首选 FFmpeg 进行音频播放」（偏好键 `exoplayer_prefer_ffmpeg`，默认关闭）。该开关让 ExoPlayer 扩展渲染器优先于 MediaCodec；App 自带 `libffmpegJNI.so`（armeabi-v7a）含 AC3/E-AC3/AAC/MP3/Opus/FLAC/DTS/TrueHD/Vorbis 解码与 AC3 下混。强停应用重播后，日志加载 `FfmpegAudioRenderer`、不再实例化 OMX AC3 节点，剧集恢复有声。该偏好存在应用默认共享配置中，需应用重启后生效；音频改为软解，在 480p 码率下 CPU 占用很轻。若 FFmpeg 不可用，备选是服务端把 AC3 转 AAC（设备配置里去掉 AC3 直通），或离线重封装为 AAC 立体声音轨。
 - 1080p / 4K 的 VP9、AV1 轨道本机无法播放；H.264、HEVC 文件走硬件解码器。
 
 ## 刷机过程
