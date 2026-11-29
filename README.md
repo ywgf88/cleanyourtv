@@ -47,6 +47,7 @@
 
 - VP9：`OMX.amlogic.vp9.decoder.awesome` 是 KM9PRO（S905X2）移植镜像残留的空壳。实例进入 Executing 后，首个输入即返回 EINVAL（errno 22）；内核不会创建 VP9 vdec 实例，也不加载 VP9 固件，最终播放报 `CodecNameUnknown`。该空壳节点已在解码配置中注释摘除，迫使播放器回退 AVC 硬解（见下方实测播放）。
 - AV1：本机硅片无 AV1 解码。
+- Widevine 加密轨（secure 解码器）：不可用。此移植镜像未枚举到 TEE/安全内存设备节点，`OMX.amlogic.avc.decoder.awesome.secure`、`OMX.amlogic.hevc.decoder.awesome.secure` 虽在解码配置中注册，但分配保护缓冲即返回 `InsufficientResources (0x80001000)`，`MediaCodec.start()` 失败并重置 Surface。官方 ATV YouTube 遇到带 cenc 加密轨的片子（电影、剧集、部分 MV）会为加密段选择 secure 解码器，反复启动失败，表现为黑屏转圈；Widevine CDM 为 L3 软件版，联网完成 provisioning 后密钥可用，卡点在 secure 解码器这一步，不在 CDM provisioning。
 - 软解 Google VP9 上限 1280×1280，超出无法播放。
 
 ### 实测播放
@@ -54,6 +55,8 @@
 - YouTube 客户端（SmartTube）锁定 720p30 AVC。
 - `avc1.4D401F` 1280×720 30fps、约 2.5 Mbps 硬解稳定。
 - 原生 YouTube TV 摘除 VP9 空壳节点后：协商 `video/mp4; codecs="avc1.64001F"`，`CreateVideoMediaCodec: video_codec=avc, 1280x720`，`OMX.amlogic.avc.decoder.awesome` 进入 Executing 并 Presenting，日志无 `0x80001009`、无 Surface 重置；与 SmartTube 不同，官方端没有强制传统解码器或 AVC 优先选项，回退靠系统层摘除死节点实现。
+- 2026-11-29 复测：VP9 摘除改动仍在；普通开放片源协商 `avc1.4D401F` 1280×720 非安全 AVC 硬解，Prerolling → Presenting，画面连续、无 `0x80001009`、无 Surface 重置。
+- 加密内容：官方 YouTube 播放不了上述 cenc 加密轨；改用 SmartTube 播放（自身提取流，不经过官方 DRM/MSE 安全解码器路径），未为此改动系统。
 - 1080p / 4K 的 VP9、AV1 轨道本机无法播放；H.264、HEVC 文件走硬件解码器。
 
 ## 刷机过程
